@@ -8,9 +8,9 @@
 - issues :: <https://github.com/halostatue/uaparser_gleam/issues>
 
 `uaparser` is a User Agent parser implementation generated from the
-[BrowserScope][browserscope] collection of [core regular expressions][uap-core].
-This is _primarily_ generated code from the regular expressions, including unit
-tests.
+[BrowserScope][browserscope] collection of
+[core regular expressions][uap-core]. This is _primarily_ generated code from
+the regular expressions, including unit tests.
 
 ## Installation
 
@@ -35,15 +35,15 @@ Further documentation can be found at <https://hexdocs.pm/uaparser_gleam>.
 ## Development
 
 The parser code is generated from [ua-parser/uap-core][uap-core] regular
-expressions. The `uap-core` repository must be cloned locally before running the
-generator.
+expressions. The `uap-core` repository must be cloned locally before running
+the generator.
 
-A [Justfile](https://just.systems/) is provided for common tasks:
+`mise` tasks are provided for common tasks:
 
 ```sh
-just generate  # Clone uap-core (if needed) and regenerate parser + tests
-just test      # Generate and run tests on both Erlang and JavaScript targets
-just bench     # Run benchmarks
+mise run generate   # Clone uap-core (if needed) and regenerate parser + tests
+mise run test       # Generate and run tests on both Erlang and JavaScript targets
+mise run benchmark  # Run benchmarks
 ```
 
 Or manually:
@@ -56,20 +56,20 @@ gleam test                      # Run the tests
 
 ## Optimizations
 
-There are two optimizations implemented in `uaparser` to improve performance of
-User Agent parsing.
+There are two optimizations implemented in `uaparser` to improve performance
+of User Agent parsing.
 
-The first is to compile and cache all of the regular expressions (there are 431
-regular expressions in `uap-core` in April 2026). This shows a 2.2–2.4x
+The first is to compile and cache all of the regular expressions (there are
+431 regular expressions in `uap-core` in April 2026). This shows a 2.2–2.4x
 improvement on a weighted benchmark[^1] over ten User Agent strings. On
 individual User Agent patterns benchmarks[^2], it shows as much as 3x
 improvement.
 
 The second is to use predictive dispatching to reduce the number of regular
 expressions that must be matched for resolution in the typical cases. With at
-most three string containment tests, the number of regular expressions that must
-be tested for a match is reduced by a significant fraction, as shown by the
-pseudo-Typescript below.
+most three string containment tests, the number of regular expressions that
+must be tested for a match is reduced by a significant fraction, as shown by
+the pseudo-Typescript below.
 
 ```typescript
 function find_ua(ua: string) {
@@ -93,17 +93,17 @@ function find_ua(ua: string) {
 }
 ```
 
-The total above is larger than 431 because some patterns are in both buckets as
-backstop patterns.
+The total above is larger than 431 because some patterns are in both buckets
+as backstop patterns.
 
-| 10 Mixed UAs      | Naive    | Dispatch   |
-| ----------------- | -------- | ---------- |
-| Erlang (uncached) | ~95 IPS  | ~170 IPS   |
-| Erlang (cached)   | ~205 IPS | ~305 IPS   |
-| Node (uncached)   | ~360 IPS | ~915 IPS   |
-| Node (cached)     | ~860 IPS | ~2,215 IPS |
+| 10 Mixed UAs      | Naive[^3] | Dispatch   |
+| ----------------- | --------- | ---------- |
+| Erlang (uncached) | ~95 IPS   | ~170 IPS   |
+| Erlang (cached)   | ~205 IPS  | ~305 IPS   |
+| Node (uncached)   | ~360 IPS  | ~915 IPS   |
+| Node (cached)     | ~860 IPS  | ~2,215 IPS |
 
-| UA Type         | Runtime           | Naive       | Dispatch    |
+| UA Type         | Runtime           | Naive[^3]   | Dispatch    |
 | --------------- | ----------------- | ----------- | ----------- |
 | Chrome Desktop  | Erlang (uncached) | ~905 IPS    | ~1,575 IPS  |
 |                 | Erlang (cached)   | ~1,955 IPS  | ~2,830 IPS  |
@@ -136,15 +136,15 @@ backstop patterns.
 
 ## Regular Expression Sanitization
 
-The `uap-core` regular expression patterns are written for PCRE (Perl Compatible
-Regular Expressions), which is permissive about unnecessary escape sequences.
-For example, `\!` is treated as a literal `!` and `\-` outside a character class
-is treated as a literal `-`.
+The `uap-core` regular expression patterns are written for PCRE (Perl
+Compatible Regular Expressions), which is permissive about unnecessary escape
+sequences. For example, `\!` is treated as a literal `!` and `\-` outside a
+character class is treated as a literal `-`.
 
 Gleam's `gleam_regexp` package compiles regular expressions on JavaScript with
-the ECMAScript `u` (Unicode) flag. In Unicode mode, the JavaScript regex engine
-rejects unrecognized escape sequences as syntax errors rather than silently
-treating them as literals.
+the ECMAScript `u` (Unicode) flag. In Unicode mode, the JavaScript regex
+engine rejects unrecognized escape sequences as syntax errors rather than
+silently treating them as literals.
 
 The regular expression compile failures caused by this resulted in 49 of the
 generated unit tests failing under every JavaScript engine supported by Gleam.
@@ -152,10 +152,10 @@ generated unit tests failing under every JavaScript engine supported by Gleam.
 ### What We Change
 
 The generator (`dev/generate_uaparser.gleam`) applies a regular expression
-sanitization function (`sanitize_regex`) to every pattern before emitting it in
-the generated code. This function strips unnecessary backslash characters from
-escape sequences resulting in invalid JavaScript regular expressions in Unicode
-mode:
+sanitization function (`sanitize_regex`) to every pattern before emitting it
+in the generated code. This function strips unnecessary backslash characters
+from escape sequences resulting in invalid JavaScript regular expressions in
+Unicode mode:
 
 - `\!` → `!` (everywhere)
 - `\-` → `-` (only outside `[...]` character classes; `\-` inside a character
@@ -164,10 +164,12 @@ mode:
 ### Semantic Impact
 
 In PCRE and in JavaScript non-Unicode mode, `\!` and `!` are identical — the
-backslash is a no-op. The sanitization does not change what any pattern matches.
-However, the emitted regex strings differ from the upstream `uap-core` source,
-so a visual or byte comparison of the generated patterns against `regexes.yaml`
-will show differences in these 4 patterns:
+backslash is a no-op. The sanitization does not change what any pattern
+matches. However, the emitted regex strings differ from the upstream
+`uap-core` source, so a visual or byte comparison of the generated patterns
+against `regexes.yaml` will show differences in these 4 patterns:
+
+<!-- rumdl-disable MD013 -->
 
 | Pattern # | Original                               | Sanitized                             |
 | --------- | -------------------------------------- | ------------------------------------- |
@@ -176,13 +178,15 @@ will show differences in these 4 patterns:
 | 336       | `(Obigo)\-Browser`                     | `(Obigo)-Browser`                     |
 | 387       | `(SEMC\-Browser)/(...)`                | `(SEMC-Browser)/(...)`                |
 
+<!-- rumdl-enable MD013 -->
+
 ### Maintenance
 
 If `uap-core` introduces patterns with other unnecessary escapes, the
 `is_invalid_escape` function in the generator must be updated. The full set of
 characters whose escapes are invalid in JavaScript's Unicode mode:
 
-```
+```text
 ! @ # % & = : < > { } ~ ` , ;
 ```
 
@@ -193,9 +197,10 @@ outside.
 
 [^2]: Found in `dev/benchmark.gleam`.
 
-[^3]: The naive implementation and the uncached implementation have been removed
-    to prevent unnecessary code from shipping. The implementations were restored
-    after having implemented both the caching and the dispatch mechanism.
+[^3]: The naive implementation and the uncached implementation have been
+    removed to prevent unnecessary code from shipping. The implementations
+    were restored after having implemented both the caching and the dispatch
+    mechanism.
 
 [browserscope]: http://www.browserscope.org/
 [docs]: https://hexdocs.pm/uaparser_gleam
