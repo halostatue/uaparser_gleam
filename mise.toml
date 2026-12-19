@@ -1,0 +1,70 @@
+[tools]
+erlang = "29"
+gleam = "1.19"
+node = "24"
+rebar = "3.28"
+
+[tasks.test]
+description = "Run tests on the Erlang and JavaScript targets"
+quiet = true
+run = ["gleam test --target erlang", "gleam test --target javascript"]
+
+[tasks.benchmark]
+description = "Run project benchmarks"
+quiet = true
+run = [
+  "gleam run -m benchmark --target erlang",
+  "gleam run -m benchmark --target javascript",
+]
+
+[tasks.build]
+description = "Build the project"
+quiet = true
+run = "gleam build"
+
+[tasks.lint]
+description = "Run glinter"
+quiet = true
+run = "gleam run -m glinter"
+
+[tasks.format]
+description = "Format the source"
+quiet = true
+run = "gleam format"
+
+[tasks."format:check"]
+description = "Check formatting of src and test"
+quiet = true
+run = "gleam format --check src test"
+
+[tasks.docs]
+description = "Build the documentation"
+quiet = true
+run = "gleam docs build"
+
+[tasks."docs:open"]
+description = "Build the documentation and open it"
+quiet = true
+depends = ["docs"]
+run = "open build/dev/docs/*/index.html"
+
+[tasks.uap-core]
+hide = true
+quiet = true
+run = """
+test -d uap-core || git clone https://github.com/ua-parser/uap-core.git uap-core
+"""
+
+[tasks."uap-core:update"]
+description = "Update the UAP core definitions"
+quiet = true
+depends = ["uap-core"]
+run = """
+cd uap-core && git pull --rebase
+"""
+
+[tasks.generate]
+description = "Generate the UAP core code"
+quiet = true
+depends = ["uap-core"]
+run = ["gleam run -m generate_uaparser", "gleam format"]
