@@ -65,6 +65,7 @@ fn get_compiled() -> Dict(String, List(CompiledPattern)) {
   |> result.lazy_unwrap(fn() {
     let compiled = init_compiled()
     capuchin_crypt.put(cache_key, compiled)
+    compiled
   })
 }
 
